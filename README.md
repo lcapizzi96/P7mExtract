@@ -1,7 +1,6 @@
 # P7mExtract
 
 A program to automate the extraction of PDF content and the associated signatures from one or more `.p7m` files.
-
 The method relies on the open-source [DSS project](https://github.com/esig/dss) of the European Union.
 
 ## Preparation
@@ -15,7 +14,7 @@ The method relies on the open-source [DSS project](https://github.com/esig/dss) 
 1. Compile the `.java` class. Open your working folder in the terminal and run:
 
    ```bash
-   javac -cp "DSS/dss-app-complete-windows-x64/dss-app.jar" P7mExtract.java
+   javac -cp "input/dss-app.jar" P7mExtract.java
    ```
 
 2. Create the `.jar` file by running:
