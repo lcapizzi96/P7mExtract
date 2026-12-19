@@ -114,6 +114,7 @@ public class P7mExtract {
             List<byte[]> pdfReports = new ArrayList<>();
             int nlev = 0, nsig = 0;
 
+
             for (int lvl = 1; lvl <= MAX_LEVELS; lvl++) {
                 SignedDocumentValidator v;
                 try {
@@ -124,26 +125,40 @@ public class P7mExtract {
                     break; // Non è più un documento firmato / CMS
                 }
 
+                
+                
                 v.setCertificateVerifier(cv);
                 if (when != null) v.setValidationTime(when);
 
-                Reports reports = v.validateDocument();
-                SimpleReport sr = reports.getSimpleReport();
-                List<String> ids = sr.getSignatureIdList();
-                if (ids.isEmpty()) break;
-
-                nlev++;
-                nsig += ids.size();
-                for (String id : ids) {
-                    log(logFile, name, "  livello " + lvl + ": " + id + " "
-                            + sr.getIndication(id) + " " + sr.getSignatureQualification(id));
-                }
-
+                String firstSigId;
                 if (makeReport) {
+
+                    Reports reports = v.validateDocument();
+                    SimpleReport sr = reports.getSimpleReport();
+                    List<String> ids = sr.getSignatureIdList();
+                    if (ids.isEmpty()) break;
+
+                    nlev++;
+                    nsig += ids.size();
+                    for (String id : ids) {
+                        log(logFile, name, "  livello " + lvl + ": " + id + " "
+                                + sr.getIndication(id) + " " + sr.getSignatureQualification(id));
+                    }
+
                     pdfReports.add(generatePdfReport(reports));
+                    firstSigId = ids.get(0);
+                } else {
+                    // Sola estrazione: legge gli ID firma senza validare né usare la trust list
+                    var sigs = v.getSignatures();
+                    if (sigs.isEmpty()) break;
+
+                    nlev++;
+                    nsig += sigs.size();
+                    log(logFile, name, "  livello " + lvl + ": estratte " + sigs.size() + " firme (verifica saltata)");
+                    firstSigId = sigs.get(0).getId();
                 }
 
-                List<DSSDocument> originals = v.getOriginalDocuments(ids.get(0));
+                List<DSSDocument> originals = v.getOriginalDocuments(firstSigId);
                 if (originals.isEmpty()) {
                     log(logFile, name, "  livello " + lvl + ": nessun contenuto estraibile");
                     break;
@@ -234,7 +249,16 @@ public class P7mExtract {
 
         try {
             log(logFile, "BATCH", "Inizializzazione trust list (offline=" + offline + ") per " + files.size() + " file...");
-            CommonCertificateVerifier cv = buildVerifier(offline);
+            
+            //The trust list is initialized only if the report is required
+            CommonCertificateVerifier cv;
+            if (makeReport) {
+                log(logFile, "BATCH", "Inizializzazione trust list (offline=" + offline + ") per " + files.size() + " file...");
+                cv = buildVerifier(offline);
+            } else {
+                log(logFile, "BATCH", "Modalità solo estrazione (no-report): trust list non caricata.");
+                cv = new CommonCertificateVerifier();
+            }
 
             for (Path f : files) {
                 processFile(f, logFile, cv, when, makeReport);
